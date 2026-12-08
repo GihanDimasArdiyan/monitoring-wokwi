@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VoltShift IoT — Praktik Web Server</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "system-ui", "sans-serif"],
+              mono: ['"JetBrains Mono"', "ui-monospace", "monospace"],
+            },
+          },
+        },
+      };
+    </script>
+    <link rel="stylesheet" href="./css/style.css" />
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js" defer></script>
+    <script type="module" src="./js/main.js"></script>
+  </head>
+  <body
+    class="min-h-screen bg-[#E9EEF5] text-slate-900 font-sans antialiased py-4 px-3 sm:py-8 sm:px-6"
+  >
+    <!-- Container Shell Utama (Gaya Dashboard Modern) -->
+    <div
+      class="max-w-6xl mx-auto bg-[#F7F9FC] rounded-[28px] border border-white/80 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.12)] overflow-hidden"
+    >
+      <!-- ================= TOP BAR ================= -->
+      <header class="bg-white border-b border-slate-200/70 px-4 sm:px-7 py-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <!-- Brand -->
+          <button
+            type="button"
+            data-nav="home"
+            class="flex items-center gap-2.5 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+          >
+            <span
+              class="w-9 h-9 rounded-full bg-gradient-to-br from-[#2563EB] to-[#60A5FA] text-white flex items-center justify-center shadow-sm shadow-blue-500/30"
+              aria-hidden="true"
+            >
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M13 2L4.5 13.5H11L10 22L19.5 10.5H13L13 2Z" />
+              </svg>
+            </span>
+            <span class="text-lg font-bold tracking-tight text-slate-900"
+              >VoltShift</span
+            >
+          </button>
+
+          <!-- Navigasi Pil (3 Halaman Tugas F1) -->
+          <nav
+            aria-label="Navigasi utama Web IoT"
+            class="order-3 md:order-2 w-full md:w-auto flex items-center justify-center gap-1 bg-slate-100/80 md:bg-transparent p-1 md:p-0 rounded-full"
+          >
+            <button
+              type="button"
+              data-nav="home"
+              id="nav-home"
+              aria-current="page"
+              class="nav-pill"
+            >
+              Halaman Utama
+            </button>
+            <button type="button" data-nav="led" id="nav-led" class="nav-pill">
+              Kontrol LED
+            </button>
+            <button
+              type="button"
+              data-nav="monitoring"
+              id="nav-monitoring"
+              class="nav-pill"
+            >
+              Monitoring Suhu
+            </button>
+          </nav>
+
+          <!-- Status & Profil Kelompok -->
+          <div class="order-2 md:order-3 flex items-center gap-2.5">
+            <div
+              id="mqtt-badge"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border bg-amber-50 text-amber-700 border-amber-200"
+              aria-live="polite"
+            >
+              <span
+                id="mqtt-dot"
+                class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"
+                aria-hidden="true"
+              ></span>
+              <span id="mqtt-label">Menghubungkan</span>
+            </div>
+
+            <div
+              class="hidden sm:flex items-center gap-2.5 pl-2 border-l border-slate-200"
+            >
+              <div
+                class="w-9 h-9 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center shrink-0"
+                aria-hidden="true"
+              >
+                KG
+              </div>
+              <div class="leading-tight text-left">
+                <p class="text-xs font-semibold text-slate-900">
+                  Kelompok Gaul
+                </p>
+                <p
+                  id="header-topic"
+                  class="text-[11px] text-slate-500 font-mono truncate max-w-[140px]"
+                >
+                  praktik-7/kelompok-gaul
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Banner Error Global -->
+      <div id="global-error" role="alert" class="hidden px-4 sm:px-7 pt-4">
+        <div
+          class="px-4 py-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs sm:text-sm text-rose-700 font-medium"
+        >
+          <span id="global-error-text"></span>
+        </div>
+      </div>
+
+      <!-- ================= KONTEN UTAMA ================= -->
+      <main class="p-4 sm:p-7 space-y-6">
+        <!-- Sub-header Halaman + Aksi Cepat -->
+        <div
+          class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+        >
+          <div>
+            <h1
+              id="page-title"
+              class="text-2xl sm:text-[26px] font-bold tracking-tight text-slate-900"
+            >
+              Halaman Utama Web IoT
+            </h1>
+            <p id="page-subtitle" class="text-sm text-slate-500 mt-0.5">
+              Ringkasan kendali LED dan pemantauan sensor ESP32 Wokwi secara
+              real-time
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              id="btn-pause"
+              type="button"
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-200 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 transition cursor-pointer shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            >
+              <span
+                id="pause-dot"
+                class="w-2 h-2 rounded-full bg-emerald-500"
+                aria-hidden="true"
+              ></span>
+              <span id="pause-label">Live Stream</span>
+            </button>
+
+            <button
+              id="btn-export"
+              type="button"
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-200 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 transition cursor-pointer shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            >
+              <svg
+                class="w-4 h-4 text-slate-500"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M12 16V4m0 0l-4 4m4-4l4 4M4 20h16"
+                />
+              </svg>
+              <span>Export CSV</span>
+            </button>
+
+            <button
+              id="btn-quick-led"
+              type="button"
+              disabled
+              aria-pressed="false"
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-[#2563EB] to-[#3B82F6] hover:from-[#1D4ED8] hover:to-[#2563EB] text-white text-xs sm:text-sm font-semibold shadow-sm shadow-blue-500/25 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-600"
+            >
+              <svg
+                class="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.364-6.364-1.414 1.414M7.05 16.95l-1.414 1.414m12.728 0-1.414-1.414M7.05 7.05 5.636 5.636M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
+                />
+              </svg>
+              <span id="quick-led-label">LED: OFF</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- =========================================================
+           1. HALAMAN UTAMA WEB IOT (DASHBOARD OVERVIEW)
+           ========================================================= -->
+        <section id="page-home" class="page-panel space-y-6">
+          <!-- Baris 1: 4 Kartu KPI (Mengikuti Gaya Boltshift) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <!-- KPI 1: Featured Blue Gradient Card (Suhu) -->
+            <article
+              class="kpi-featured rounded-[22px] p-5 text-white flex flex-col justify-between min-h-[146px] shadow-md shadow-blue-600/15"
+            >
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <p class="text-xs font-medium text-blue-100">Suhu Ruangan</p>
+                  <div class="mt-2 flex items-baseline gap-2">
+                    <span
+                      id="kpi-suhu"
+                      class="text-3xl font-bold tracking-tight tabular-nums"
+                      >--</span
+                    >
+                    <span class="text-lg font-semibold text-blue-100"
+                      >&deg;C</span
+                    >
+                    <span
+                      id="kpi-suhu-badge"
+                      class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/20 text-white"
+                      >Menunggu</span
+                    >
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  data-nav="monitoring"
+                  title="Buka halaman Monitoring Suhu"
+                  class="w-10 h-10 rounded-full bg-white text-blue-600 flex items-center justify-center shrink-0 shadow-sm hover:scale-105 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                >
+                  <svg
+                    class="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0Z"
+                    />
+                  </svg>
+                </button>
+              </div>
+              <p id="kpi-suhu-sub" class="text-xs text-blue-100/90 mt-4">
+                Rata-rata: -- &deg;C
+              </p>
+            </article>
+
+            <!-- KPI 2: White Card + Dark Icon (Kelembaban) -->
+            <article
+              class="bg-white rounded-[22px] border border-slate-200/70 p-5 flex flex-col justify-between min-h-[146px] shadow-xs"
+            >
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <p class="text-xs font-medium text-slate-500">Kelembaban</p>
+                  <div class="mt-2 flex items-baseline gap-2">
+                    <span
+                      id="kpi-hum"
+                      class="text-3xl font-bold tracking-tight text-slate-900 tabular-nums"
+                      >--</span
+                    >
+                    <span class="text-lg font-semibold text-slate-400">%</span>
+                    <span
+                      id="kpi-hum-badge"
+                      class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600"
+                      >DHT22</span
+                    >
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  data-nav="monitoring"
+                  title="Buka halaman Monitoring Suhu"
+                  class="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center shrink-0 hover:bg-slate-800 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                >
+                  <svg
+                    class="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"
+                    />
+                  </svg>
+                </button>
+              </div>
+              <p id="kpi-hum-sub" class="text-xs text-slate-500 mt-4">
+                Ideal: 40% &ndash; 70%
+              </p>
+            </article>
+
+            <!-- KPI 3: White Card + Blue Icon (Status LED - Shortcut ke Halaman Kontrol LED) -->
+            <article
+              class="bg-white rounded-[22px] border border-slate-200/70 p-5 flex flex-col justify-between min-h-[146px] shadow-xs"
+            >
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <p class="text-xs font-medium text-slate-500">Status LED</p>
+                  <div class="mt-2 flex items-center gap-2">
+                    <span
+                      id="kpi-led"
+                      class="text-3xl font-bold tracking-tight text-slate-900"
+                      >Off</span
+                    >
+                    <span
+                      id="kpi-led-badge"
+                      class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-600"
+                      >Mati</span
+                    >
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  data-nav="led"
+                  title="Buka halaman Kontrol LED"
+                  class="w-10 h-10 rounded-full bg-[#3B82F6] text-white flex items-center justify-center shrink-0 hover:bg-[#2563EB] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                >
+                  <svg
+                    class="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
+                    />
+                  </svg>
+                </button>
+              </div>
+              <button
+                type="button"
+                data-nav="led"
+                class="text-left text-xs font-semibold text-blue-600 hover:text-blue-700 mt-4 inline-flex items-center gap-1 cursor-pointer"
+              >
+                <span>Buka Kontrol LED</span>
+                <span aria-hidden="true">&rarr;</span>
+              </button>
+            </article>
+
+            <!-- KPI 4: White Card + Blue Icon (Paket Sampel & Sinkronisasi) -->
+            <article
+              class="bg-white rounded-[22px] border border-slate-200/70 p-5 flex flex-col justify-between min-h-[146px] shadow-xs"
+            >
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <p class="text-xs font-medium text-slate-500">Total Sampel</p>
+                  <div class="mt-2 flex items-baseline gap-2">
+                    <span
+                      id="kpi-samples"
+                      class="text-3xl font-bold tracking-tight text-slate-900 tabular-nums"
+                      >0</span
+                    >
+                    <span
+                      class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700"
+                      >2s</span
+                    >
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  data-nav="monitoring"
+                  title="Buka halaman Monitoring Suhu"
+                  class="w-10 h-10 rounded-full bg-[#2563EB] text-white flex items-center justify-center shrink-0 hover:bg-[#1D4ED8] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                >
+                  <svg
+                    class="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      d="M3 12h4l3-9 4 18 3-9h4"
+                    />
+                  </svg>
+                </button>
+              </div>
+              <p id="kpi-updated" class="text-xs text-slate-500 mt-4 font-mono">
+                Update: --:--:--
+              </p>
+            </article>
+          </div>
+
+          <!-- Baris 2: Grafik Batang (8 Kolom) + Segmented Semi-Circle Gauge (4 Kolom) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Grafik Batang Riwayat Sensor (Performance Overview) -->
+            <article
+              class="lg:col-span-8 bg-white rounded-[24px] border border-slate-200/70 p-5 sm:p-6 shadow-xs"
+            >
+              <div
+                class="flex flex-wrap items-center justify-between gap-3 mb-5"
+              >
+                <div>
+                  <h2 class="text-base sm:text-lg font-bold text-slate-900">
+                    Riwayat Monitoring Sensor
+                  </h2>
+                  <p class="text-xs text-slate-500 mt-0.5">
+                    Klik batang untuk melihat detail suhu &amp; kelembaban tiap
+                    waktu
+                  </p>
+                </div>
+                <div
+                  class="inline-flex items-center p-1 rounded-full bg-slate-100 border border-slate-200/70"
+                >
+                  <button
+                    type="button"
+                    data-metric="suhu"
+                    class="metric-btn active-metric"
+                  >
+                    Suhu (&deg;C)
+                  </button>
+                  <button
+                    type="button"
+                    data-metric="kelembaban"
+                    class="metric-btn"
+                  >
+                    Kelembaban (%)
+                  </button>
+                </div>
+              </div>
+
+              <div id="home-bar-chart" class="relative pt-14 pb-2"></div>
+            </article>
+
+            <!-- Segmented Semi-Circle Gauge (Sales Overview) -->
+            <article
+              class="lg:col-span-4 bg-white rounded-[24px] border border-slate-200/70 p-5 sm:p-6 shadow-xs flex flex-col justify-between"
+            >
+              <div class="flex items-center justify-between mb-2">
+                <h2 class="text-base sm:text-lg font-bold text-slate-900">
+                  Indeks Kelembaban
+                </h2>
+                <button
+                  type="button"
+                  data-nav="monitoring"
+                  aria-label="Lihat detail monitoring"
+                  class="w-8 h-8 rounded-full border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center cursor-pointer"
+                >
+                  &ctdot;
+                </button>
+              </div>
+
+              <div
+                class="relative flex flex-col items-center justify-center my-2"
+              >
+                <svg
+                  id="home-gauge-svg"
+                  viewBox="0 0 260 148"
+                  class="w-full max-w-[250px]"
+                  role="img"
+                  aria-label="Gauge persentase kelembaban"
+                ></svg>
+                <div class="text-center -mt-12">
+                  <p
+                    id="home-gauge-val"
+                    class="text-3xl font-bold tracking-tight text-slate-900 tabular-nums"
+                  >
+                    --%
+                  </p>
+                  <p class="text-xs text-slate-500 mt-0.5">Kelembaban DHT22</p>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3 mt-5">
+                <div
+                  class="rounded-2xl bg-[#F7F9FC] border border-slate-200/60 p-3.5"
+                >
+                  <p class="text-[11px] font-medium text-slate-500">
+                    Suhu Tertinggi
+                  </p>
+                  <div class="mt-2 flex items-center gap-1.5 flex-wrap">
+                    <span
+                      id="gauge-max-temp"
+                      class="text-base font-bold text-slate-900 tabular-nums"
+                      >--&deg;C</span
+                    >
+                    <span
+                      class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-slate-900"
+                      >Peak</span
+                    >
+                  </div>
+                </div>
+                <div
+                  class="rounded-2xl bg-[#F7F9FC] border border-slate-200/60 p-3.5"
+                >
+                  <p class="text-[11px] font-medium text-slate-500">
+                    Aktuator LED
+                  </p>
+                  <div class="mt-2 flex items-center gap-1.5 flex-wrap">
+                    <span
+                      id="gauge-led-val"
+                      class="text-base font-bold text-slate-900"
+                      >Off</span
+                    >
+                    <span
+                      class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-900 text-white"
+                      >GPIO 2</span
+                    >
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <!-- Baris 3: Tabel Log Aktivitas & Telemetri (Recent Orders) -->
+          <article
+            class="bg-white rounded-[24px] border border-slate-200/70 p-5 sm:p-6 shadow-xs"
+          >
+            <div
+              class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4"
+            >
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">
+                Log Aktivitas &amp; Telemetri
+              </h2>
+              <div class="flex items-center gap-2">
+                <div class="relative flex-1 sm:w-56">
+                  <svg
+                    class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"
+                    />
+                  </svg>
+                  <input
+                    id="log-search"
+                    type="search"
+                    placeholder="Cari log sensor / LED..."
+                    class="w-full pl-9 pr-3 py-1.5 rounded-full bg-slate-100/80 border border-slate-200/80 text-xs sm:text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white"
+                  />
+                </div>
+                <button
+                  id="btn-clear-logs"
+                  type="button"
+                  class="px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer shrink-0"
+                >
+                  Bersihkan
+                </button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse min-w-[560px]">
+                <thead>
+                  <tr
+                    class="border-y border-slate-100 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500"
+                  >
+                    <th class="py-3 px-3 rounded-l-xl">Waktu</th>
+                    <th class="py-3 px-3">Sumber</th>
+                    <th class="py-3 px-3">Suhu</th>
+                    <th class="py-3 px-3">Kelembaban</th>
+                    <th class="py-3 px-3">Status LED</th>
+                    <th class="py-3 px-3 rounded-r-xl">Kondisi</th>
+                  </tr>
+                </thead>
+                <tbody
+                  id="log-table-body"
+                  class="divide-y divide-slate-100 text-xs sm:text-sm"
+                ></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- =========================================================
+           2. HALAMAN KONTROL LED (DEDICATED PAGE TUGAS F1)
+           ========================================================= -->
+        <section id="page-led" class="page-panel hidden space-y-5">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Kartu Kontrol Utama ON / OFF -->
+            <article
+              class="lg:col-span-7 bg-white rounded-[24px] border border-slate-200/70 p-6 sm:p-8 shadow-xs flex flex-col items-center text-center"
+            >
+              <span
+                class="px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700"
+                >Aktuator ESP32 &bull; GPIO 2</span
+              >
+              <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mt-3">
+                Kontrol LED ON / OFF
+              </h2>
+              <p class="text-sm text-slate-500 mt-1 max-w-md">
+                Tekan tombol di bawah untuk menyalakan atau mematikan LED pada
+                rangkaian Wokwi secara langsung.
+              </p>
+
+              <!-- Lampu Indikator Visual -->
+              <div
+                id="led-ring"
+                class="mt-8 w-28 h-28 rounded-full flex items-center justify-center border transition-all duration-300 bg-slate-100 border-slate-200"
+                aria-hidden="true"
+              >
+                <div
+                  id="led-core"
+                  class="w-14 h-14 rounded-full flex items-center justify-center transition-all duration-300 bg-slate-400 text-white"
+                >
+                  <svg
+                    class="w-7 h-7"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.364-6.364-1.414 1.414M7.05 16.95l-1.414 1.414m12.728 0-1.414-1.414M7.05 7.05 5.636 5.636M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
+                    />
+                  </svg>
+                </div>
+              </div>
+
+              <button
+                id="btn-toggle-led"
+                type="button"
+                disabled
+                aria-pressed="false"
+                class="mt-7 w-full sm:w-64 px-7 py-3.5 rounded-full font-semibold text-base tracking-wide transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-600 bg-slate-900 hover:bg-slate-800 text-white shadow-sm"
+              >
+                ON / OFF
+              </button>
+
+              <p class="mt-5 text-base text-slate-600" aria-live="polite">
+                Status LED:
+                <span id="led-status-text" class="font-bold text-slate-900"
+                  >Off</span
+                >
+              </p>
+
+              <p
+                id="led-offline-hint"
+                class="mt-3 text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3.5 py-1.5 rounded-full"
+              >
+                Menunggu koneksi broker MQTT untuk mengaktifkan kontrol LED...
+              </p>
+            </article>
+
+            <!-- Kartu Info Perangkat & Statistik Toggle -->
+            <article class="lg:col-span-5 space-y-4">
+              <div
+                class="kpi-featured rounded-[24px] p-6 text-white shadow-md shadow-blue-600/15"
+              >
+                <p class="text-xs font-medium text-blue-100">
+                  Informasi Topik Kendali
+                </p>
+                <p
+                  id="led-topic-set"
+                  class="mt-2 font-mono text-xs sm:text-sm bg-white/15 rounded-xl px-3 py-2 break-all"
+                ></p>
+                <div class="mt-4 grid grid-cols-2 gap-3 text-xs">
+                  <div class="bg-white/15 rounded-xl p-3">
+                    <p class="text-blue-100">Total Toggle</p>
+                    <p
+                      id="led-toggle-count"
+                      class="text-xl font-bold mt-1 tabular-nums"
+                    >
+                      0x
+                    </p>
+                  </div>
+                  <div class="bg-white/15 rounded-xl p-3">
+                    <p class="text-blue-100">Pin Hardware</p>
+                    <p class="text-xl font-bold mt-1 font-mono">GPIO 2</p>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                class="bg-white rounded-[24px] border border-slate-200/70 p-5 shadow-xs"
+              >
+                <div class="flex items-center justify-between mb-3">
+                  <h3 class="text-sm font-bold text-slate-900">
+                    Riwayat Perintah LED
+                  </h3>
+                  <button
+                    type="button"
+                    data-nav="home"
+                    class="text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+                  >
+                    &larr; Halaman Utama
+                  </button>
+                </div>
+                <ul
+                  id="led-history-list"
+                  class="space-y-2 text-xs text-slate-600"
+                ></ul>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- =========================================================
+           3. HALAMAN MONITORING SUHU (DEDICATED PAGE TUGAS F1)
+           ========================================================= -->
+        <section id="page-monitoring" class="page-panel hidden space-y-5">
+          <!-- Kartu Utama Suhu (°C) & Kelembaban (%) -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <article
+              class="kpi-featured rounded-[24px] p-6 text-white shadow-md shadow-blue-600/15 flex items-center justify-between"
+            >
+              <div>
+                <span
+                  class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/20 text-white"
+                  >Suhu</span
+                >
+                <p
+                  class="mt-4 text-4xl sm:text-5xl font-bold tracking-tight tabular-nums"
+                >
+                  <span id="mon-suhu">--</span
+                  ><span class="text-2xl font-semibold text-blue-100 ml-1"
+                    >&deg;C</span
+                  >
+                </p>
+                <p id="mon-suhu-range" class="mt-3 text-xs text-blue-100">
+                  Min: -- &deg;C &bull; Maks: -- &deg;C
+                </p>
+              </div>
+              <div
+                class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center shrink-0"
+                aria-hidden="true"
+              >
+                <svg
+                  class="w-7 h-7"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0Z"
+                  />
+                </svg>
+              </div>
+            </article>
+
+            <article
+              class="bg-white rounded-[24px] border border-slate-200/70 p-6 shadow-xs flex items-center justify-between"
+            >
+              <div>
+                <span
+                  class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-white"
+                  >Kelembaban</span
+                >
+                <p
+                  class="mt-4 text-4xl sm:text-5xl font-bold tracking-tight text-slate-900 tabular-nums"
+                >
+                  <span id="mon-hum">--</span
+                  ><span class="text-2xl font-semibold text-slate-400 ml-1"
+                    >%</span
+                  >
+                </p>
+                <p id="mon-hum-range" class="mt-3 text-xs text-slate-500">
+                  Min: -- % &bull; Maks: -- %
+                </p>
+              </div>
+              <div
+                class="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0"
+                aria-hidden="true"
+              >
+                <svg
+                  class="w-7 h-7"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"
+                  />
+                </svg>
+              </div>
+            </article>
+          </div>
+
+          <!-- Visualisasi Lengkap di Halaman Monitoring -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <article
+              class="lg:col-span-8 bg-white rounded-[24px] border border-slate-200/70 p-5 sm:p-6 shadow-xs"
+            >
+              <div
+                class="flex flex-wrap items-center justify-between gap-3 mb-5"
+              >
+                <div>
+                  <h2 class="text-base sm:text-lg font-bold text-slate-900">
+                    Grafik Batang Real-Time
+                  </h2>
+                  <p
+                    id="mon-updated"
+                    class="text-xs text-slate-500 mt-0.5 font-mono"
+                  >
+                    Menunggu data dari Wokwi...
+                  </p>
+                </div>
+                <div
+                  class="inline-flex items-center p-1 rounded-full bg-slate-100 border border-slate-200/70"
+                >
+                  <button
+                    type="button"
+                    data-metric="suhu"
+                    class="metric-btn active-metric"
+                  >
+                    Suhu (&deg;C)
+                  </button>
+                  <button
+                    type="button"
+                    data-metric="kelembaban"
+                    class="metric-btn"
+                  >
+                    Kelembaban (%)
+                  </button>
+                </div>
+              </div>
+              <div id="mon-bar-chart" class="relative pt-14 pb-2"></div>
+            </article>
+
+            <article
+              class="lg:col-span-4 bg-white rounded-[24px] border border-slate-200/70 p-5 sm:p-6 shadow-xs flex flex-col justify-between"
+            >
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">
+                Indikator Kelembaban
+              </h2>
+              <div
+                class="relative flex flex-col items-center justify-center my-3"
+              >
+                <svg
+                  id="mon-gauge-svg"
+                  viewBox="0 0 260 148"
+                  class="w-full max-w-[250px]"
+                  role="img"
+                  aria-label="Gauge kelembaban halaman monitoring"
+                ></svg>
+                <div class="text-center -mt-12">
+                  <p
+                    id="mon-gauge-val"
+                    class="text-3xl font-bold tracking-tight text-slate-900 tabular-nums"
+                  >
+                    --%
+                  </p>
+                  <p class="text-xs text-slate-500 mt-0.5">
+                    Sensor DHT22 (GPIO 4)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                data-nav="home"
+                class="mt-4 w-full py-2.5 rounded-full bg-slate-100 hover:bg-slate-200/80 text-xs font-semibold text-slate-700 transition cursor-pointer"
+              >
+                &larr; Kembali ke Halaman Utama
+              </button>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>
